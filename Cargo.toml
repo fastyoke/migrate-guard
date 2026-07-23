@@ -1,6 +1,24 @@
 [package]
 name = "migrate-guard"
 version = "0.1.0"
-edition = "2024"
+edition = "2021"
+description = "Detect and auto-renumber colliding sqlx migration version numbers across git branches."
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/fastyoke/migrate-guard"
+keywords = ["sqlx", "migrations", "sqlite", "postgres", "ci"]
+categories = ["development-tools", "command-line-utilities"]
 
 [dependencies]
+clap = { version = "4", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+glob = "0.3"
+walkdir = "2"
+thiserror = "1"
+
+[dev-dependencies]
+tempfile = "3"
+
+[[bin]]
+name = "cargo-migrate-guard"
+path = "src/bin/cargo-migrate-guard.rs"
