@@ -1,6 +1,7 @@
 //! Pure collision + renumber logic. No I/O.
 
 use crate::MigrationFile;
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 /// Where a version was observed.
@@ -77,6 +78,33 @@ pub fn plan_renumber(topic_files: &[MigrationFile], floor: u64) -> Vec<Rename> {
     plan
 }
 
+/// Group observations by (role, version); return only versions seen >= twice.
+/// Same version in two DIFFERENT roles is not a collision.
+pub fn detect_collisions(observations: &[Observation]) -> Vec<Collision> {
+    let mut map: BTreeMap<(String, u64), Vec<&Observation>> = BTreeMap::new();
+    for o in observations {
+        map.entry((o.role.clone(), o.version)).or_default().push(o);
+    }
+    let mut out = Vec::new();
+    for ((role, version), group) in map {
+        if group.len() >= 2 {
+            out.push(Collision {
+                role,
+                version,
+                occurrences: group
+                    .iter()
+                    .map(|o| Located {
+                        source: o.source.clone(),
+                        filename: o.file.filename.clone(),
+                        path: o.file.path.clone(),
+                    })
+                    .collect(),
+            });
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -128,5 +156,30 @@ mod tests {
         let files = [mf(1, 4, "a")];
         let plan = plan_renumber(&files, 9999);
         assert_eq!(plan[0].to.file_name().unwrap(), "10000_a.sql");
+    }
+
+    fn obs(role: &str, version: u64, src: Source) -> Observation {
+        Observation { role: role.to_string(), version, source: src, file: mf(version, 4, "x") }
+    }
+
+    #[test]
+    fn same_version_across_roles_is_not_a_collision() {
+        let o = [
+            obs("platform", 145, Source::WorkingTree),
+            obs("tenant", 145, Source::Branch("b".into())),
+        ];
+        assert!(detect_collisions(&o).is_empty());
+    }
+
+    #[test]
+    fn same_version_same_role_collides() {
+        let o = [
+            obs("platform", 286, Source::Branch("a".into())),
+            obs("platform", 286, Source::WorkingTree),
+        ];
+        let c = detect_collisions(&o);
+        assert_eq!(c.len(), 1);
+        assert_eq!(c[0].version, 286);
+        assert_eq!(c[0].occurrences.len(), 2);
     }
 }
