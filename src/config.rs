@@ -22,9 +22,15 @@ pub struct DirSpec {
     pub path: PathBuf,
 }
 
-fn default_git() -> String { "git".into() }
-fn default_base() -> String { "main".into() }
-fn default_globs() -> Vec<String> { vec!["src/**/*.rs".into()] }
+fn default_git() -> String {
+    "git".into()
+}
+fn default_base() -> String {
+    "main".into()
+}
+fn default_globs() -> Vec<String> {
+    vec!["src/**/*.rs".into()]
+}
 
 impl Config {
     /// Load `migrate-guard.toml` from `root`.
@@ -71,7 +77,11 @@ path = "crates/fastyoke-kernel/migrations_tenant"
     #[test]
     fn rejects_no_dirs() {
         let tmp = tempfile::tempdir().unwrap();
-        std::fs::write(tmp.path().join("migrate-guard.toml"), "base_ref = \"main\"\n").unwrap();
+        std::fs::write(
+            tmp.path().join("migrate-guard.toml"),
+            "base_ref = \"main\"\n",
+        )
+        .unwrap();
         assert!(Config::load(tmp.path()).is_err());
     }
 }

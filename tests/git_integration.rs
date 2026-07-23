@@ -3,7 +3,12 @@ use std::path::Path;
 use std::process::Command;
 
 fn git(repo: &Path, args: &[&str]) {
-    let ok = Command::new("git").args(args).current_dir(repo).status().unwrap().success();
+    let ok = Command::new("git")
+        .args(args)
+        .current_dir(repo)
+        .status()
+        .unwrap()
+        .success();
     assert!(ok, "git {args:?} failed");
 }
 
@@ -35,7 +40,10 @@ fn detects_new_files_and_branch_versions() {
     assert!(branches.contains(&"main".to_string()) && branches.contains(&"feat".to_string()));
 
     let main_files = branch_migration_files(&gc, "main", Path::new("migrations")).unwrap();
-    assert_eq!(main_files.iter().map(|f| f.version).collect::<Vec<_>>(), vec![1]);
+    assert_eq!(
+        main_files.iter().map(|f| f.version).collect::<Vec<_>>(),
+        vec![1]
+    );
 
     let new = topic_new_files(&gc, "main", Path::new("migrations")).unwrap();
     assert_eq!(new.iter().map(|f| f.version).collect::<Vec<_>>(), vec![2]);
@@ -56,5 +64,7 @@ fn bad_base_ref_is_an_error_not_empty() {
     // A valid ref works.
     assert!(branch_migration_files(&gc, "main", std::path::Path::new("migrations")).is_ok());
     // A bogus ref must error, not return empty.
-    assert!(branch_migration_files(&gc, "does-not-exist", std::path::Path::new("migrations")).is_err());
+    assert!(
+        branch_migration_files(&gc, "does-not-exist", std::path::Path::new("migrations")).is_err()
+    );
 }

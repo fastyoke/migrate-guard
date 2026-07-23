@@ -51,14 +51,18 @@ pub fn scan_dir(role: &str, path: &Path) -> std::io::Result<MigrationDir> {
         }
     }
     files.sort_by_key(|f| f.version);
-    Ok(MigrationDir { role: role.to_string(), path: path.to_path_buf(), files })
+    Ok(MigrationDir {
+        role: role.to_string(),
+        path: path.to_path_buf(),
+        files,
+    })
 }
 
-pub mod model;
-pub mod git;
-pub mod config;
 pub mod apply;
+pub mod config;
 pub mod error;
+pub mod git;
+pub mod model;
 
 #[cfg(test)]
 mod tests {
@@ -66,12 +70,18 @@ mod tests {
 
     #[test]
     fn parses_zero_padded() {
-        assert_eq!(parse_filename("0286_captable.sql"), Some((286, 4, "captable")));
+        assert_eq!(
+            parse_filename("0286_captable.sql"),
+            Some((286, 4, "captable"))
+        );
     }
 
     #[test]
     fn parses_multi_underscore_description() {
-        assert_eq!(parse_filename("0012_add_forms_index.sql"), Some((12, 4, "add_forms_index")));
+        assert_eq!(
+            parse_filename("0012_add_forms_index.sql"),
+            Some((12, 4, "add_forms_index"))
+        );
     }
 
     #[test]

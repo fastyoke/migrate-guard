@@ -4,7 +4,12 @@ use std::path::Path;
 use std::process::Command;
 
 fn git(repo: &Path, args: &[&str]) {
-    assert!(Command::new("git").args(args).current_dir(repo).status().unwrap().success());
+    assert!(Command::new("git")
+        .args(args)
+        .current_dir(repo)
+        .status()
+        .unwrap()
+        .success());
 }
 fn write(repo: &Path, rel: &str, body: &str) {
     let p = repo.join(rel);
@@ -21,19 +26,29 @@ fn renumbers_topic_branch_above_max_and_rewrites_reference() {
     git(repo, &["config", "user.name", "t"]);
 
     write(repo, "migrations/0001_a.sql", "");
-    write(repo, "migrate-guard.toml", "base_ref=\"main\"\n[[dir]]\nrole=\"platform\"\npath=\"migrations\"\n");
+    write(
+        repo,
+        "migrate-guard.toml",
+        "base_ref=\"main\"\n[[dir]]\nrole=\"platform\"\npath=\"migrations\"\n",
+    );
     git(repo, &["add", "-A"]);
     git(repo, &["commit", "-qm", "base"]);
 
     git(repo, &["checkout", "-qb", "other"]);
     write(repo, "migrations/0002_other.sql", "");
-    git(repo, &["add", "-A"]); git(repo, &["commit", "-qm", "other"]);
+    git(repo, &["add", "-A"]);
+    git(repo, &["commit", "-qm", "other"]);
 
     git(repo, &["checkout", "-q", "main"]);
     git(repo, &["checkout", "-qb", "feat"]);
     write(repo, "migrations/0002_mine.sql", "");
-    write(repo, "src/lib.rs", "const M: &str = include_str!(\"../migrations/0002_mine.sql\");\n");
-    git(repo, &["add", "-A"]); git(repo, &["commit", "-qm", "feat"]);
+    write(
+        repo,
+        "src/lib.rs",
+        "const M: &str = include_str!(\"../migrations/0002_mine.sql\");\n",
+    );
+    git(repo, &["add", "-A"]);
+    git(repo, &["commit", "-qm", "feat"]);
 
     let cfg = Config::load(repo).unwrap();
 
@@ -41,7 +56,10 @@ fn renumbers_topic_branch_above_max_and_rewrites_reference() {
     assert_eq!(dry[0].renames.len(), 1);
     assert_eq!(dry[0].renames[0].new_version, 3);
     assert_eq!(dry[0].reference_hits.len(), 1);
-    assert!(repo.join("migrations/0002_mine.sql").exists(), "dry run must not move files");
+    assert!(
+        repo.join("migrations/0002_mine.sql").exists(),
+        "dry run must not move files"
+    );
 
     apply(repo, &cfg, "feat", ApplyMode::Commit).unwrap();
     assert!(repo.join("migrations/0003_mine.sql").exists());

@@ -44,7 +44,9 @@ enum Cmd {
 }
 
 fn main() -> ExitCode {
-    let Cargo { inner: Inner::MigrateGuard(cli) } = Cargo::parse();
+    let Cargo {
+        inner: Inner::MigrateGuard(cli),
+    } = Cargo::parse();
     match run(cli) {
         Ok(code) => code,
         Err(e) => {
@@ -68,14 +70,21 @@ fn current_branch(git: &GitCmd) -> String {
 
 fn run(cli: Cli) -> migrate_guard::error::Result<ExitCode> {
     let cfg = Config::load(&cli.root)?;
-    let gitcmd = GitCmd { program: cfg.git.clone(), repo: cli.root.clone() };
+    let gitcmd = GitCmd {
+        program: cfg.git.clone(),
+        repo: cli.root.clone(),
+    };
     let cur = current_branch(&gitcmd);
 
     match cli.cmd {
         Cmd::Max => {
             for d in &cfg.dirs {
                 let files = migrate_guard::scan_dir(&d.role, &cli.root.join(&d.path))?;
-                println!("{}: {}", d.role, migrate_guard::model::max_version(&files.files));
+                println!(
+                    "{}: {}",
+                    d.role,
+                    migrate_guard::model::max_version(&files.files)
+                );
             }
             Ok(ExitCode::SUCCESS)
         }
@@ -87,11 +96,21 @@ fn run(cli: Cli) -> migrate_guard::error::Result<ExitCode> {
                 // branch_migration_files wants the repo-RELATIVE pathspec.
                 let abs_dir = cli.root.join(&d.path);
                 for f in migrate_guard::scan_dir(&d.role, &abs_dir)?.files {
-                    obs.push(Observation { role: d.role.clone(), version: f.version, source: Source::WorkingTree, file: f });
+                    obs.push(Observation {
+                        role: d.role.clone(),
+                        version: f.version,
+                        source: Source::WorkingTree,
+                        file: f,
+                    });
                 }
                 for b in branches.iter().filter(|b| **b != cur) {
                     for f in git::branch_migration_files(&gitcmd, b, &d.path)? {
-                        obs.push(Observation { role: d.role.clone(), version: f.version, source: Source::Branch(b.clone()), file: f });
+                        obs.push(Observation {
+                            role: d.role.clone(),
+                            version: f.version,
+                            source: Source::Branch(b.clone()),
+                            file: f,
+                        });
                     }
                 }
             }
@@ -109,12 +128,19 @@ fn run(cli: Cli) -> migrate_guard::error::Result<ExitCode> {
                 Ok(ExitCode::from(1))
             }
         }
-        Cmd::Renumber { base, apply: do_apply } => {
+        Cmd::Renumber {
+            base,
+            apply: do_apply,
+        } => {
             let mut cfg = cfg;
             if let Some(b) = base {
                 cfg.base_ref = b;
             }
-            let mode = if do_apply { ApplyMode::Commit } else { ApplyMode::DryRun };
+            let mode = if do_apply {
+                ApplyMode::Commit
+            } else {
+                ApplyMode::DryRun
+            };
             let plans = apply(&cli.root, &cfg, &cur, mode)?;
             let mut any = false;
             for p in &plans {

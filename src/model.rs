@@ -164,11 +164,21 @@ mod tests {
     }
 
     fn obs(role: &str, version: u64, src: Source) -> Observation {
-        Observation { role: role.to_string(), version, source: src, file: mf(version, 4, "x") }
+        Observation {
+            role: role.to_string(),
+            version,
+            source: src,
+            file: mf(version, 4, "x"),
+        }
     }
 
     fn obs_named(role: &str, version: u64, desc: &str, src: Source) -> Observation {
-        Observation { role: role.to_string(), version, source: src, file: mf(version, 4, desc) }
+        Observation {
+            role: role.to_string(),
+            version,
+            source: src,
+            file: mf(version, 4, desc),
+        }
     }
 
     #[test]

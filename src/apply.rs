@@ -126,8 +126,16 @@ pub struct DirPlan {
 }
 
 /// Compute + optionally apply the renumber across all configured dirs.
-pub fn apply(root: &Path, cfg: &Config, current_branch: &str, mode: ApplyMode) -> Result<Vec<DirPlan>> {
-    let gitcmd = GitCmd { program: cfg.git.clone(), repo: root.to_path_buf() };
+pub fn apply(
+    root: &Path,
+    cfg: &Config,
+    current_branch: &str,
+    mode: ApplyMode,
+) -> Result<Vec<DirPlan>> {
+    let gitcmd = GitCmd {
+        program: cfg.git.clone(),
+        repo: root.to_path_buf(),
+    };
     let mut plans = Vec::new();
 
     for DirSpec { role, path } in &cfg.dirs {
@@ -144,10 +152,25 @@ pub fn apply(root: &Path, cfg: &Config, current_branch: &str, mode: ApplyMode) -
         for r in &renames {
             let old = r.from.file_name().unwrap().to_string_lossy().into_owned();
             let new = r.to.file_name().unwrap().to_string_lossy().into_owned();
-            reference_hits.extend(rewrite_references(root, &cfg.reference_globs, &old, &new, mode)?);
+            reference_hits.extend(rewrite_references(
+                root,
+                &cfg.reference_globs,
+                &old,
+                &new,
+                mode,
+            )?);
             if mode == ApplyMode::Commit {
-                let from = r.from.strip_prefix(root).unwrap_or(&r.from).to_string_lossy().into_owned();
-                let to = r.to.strip_prefix(root).unwrap_or(&r.to).to_string_lossy().into_owned();
+                let from = r
+                    .from
+                    .strip_prefix(root)
+                    .unwrap_or(&r.from)
+                    .to_string_lossy()
+                    .into_owned();
+                let to =
+                    r.to.strip_prefix(root)
+                        .unwrap_or(&r.to)
+                        .to_string_lossy()
+                        .into_owned();
                 let out = std::process::Command::new(&cfg.git)
                     .args(["mv", &from, &to])
                     .current_dir(root)
@@ -162,7 +185,11 @@ pub fn apply(root: &Path, cfg: &Config, current_branch: &str, mode: ApplyMode) -
                 }
             }
         }
-        plans.push(DirPlan { role: role.clone(), renames, reference_hits });
+        plans.push(DirPlan {
+            role: role.clone(),
+            renames,
+            reference_hits,
+        });
     }
     Ok(plans)
 }
@@ -176,7 +203,10 @@ mod tests {
         let input = "a 0002_x.sql and 10002_x.sql and 0002_x.sql.bak end";
         let (out, n) = replace_filename_token(input, "0002_x.sql", "0003_x.sql");
         assert_eq!(n, 1, "only the standalone filename should match");
-        assert!(out.contains("0003_x.sql and 10002_x.sql and 0002_x.sql.bak"), "got: {out}");
+        assert!(
+            out.contains("0003_x.sql and 10002_x.sql and 0002_x.sql.bak"),
+            "got: {out}"
+        );
     }
 
     #[test]

@@ -13,7 +13,10 @@ pub struct GitCmd {
 
 impl GitCmd {
     pub fn new(repo: impl Into<PathBuf>) -> Self {
-        Self { program: "git".to_string(), repo: repo.into() }
+        Self {
+            program: "git".to_string(),
+            repo: repo.into(),
+        }
     }
 
     fn run(&self, args: &[&str]) -> Result<String> {
@@ -35,17 +38,30 @@ impl GitCmd {
 /// Local branch short names.
 pub fn local_branches(git: &GitCmd) -> Result<Vec<String>> {
     let out = git.run(&["for-each-ref", "--format=%(refname:short)", "refs/heads/"])?;
-    Ok(out.lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect())
+    Ok(out
+        .lines()
+        .map(|l| l.trim().to_string())
+        .filter(|l| !l.is_empty())
+        .collect())
 }
 
 /// MigrationFiles of `dir` as they exist on `branch`.
-pub fn branch_migration_files(git: &GitCmd, branch: &str, dir: &Path) -> Result<Vec<MigrationFile>> {
+pub fn branch_migration_files(
+    git: &GitCmd,
+    branch: &str,
+    dir: &Path,
+) -> Result<Vec<MigrationFile>> {
     // Verify the ref resolves to a commit first: a bad base_ref must be a loud
     // error, not silently treated as "no migrations" (which would over-renumber
     // or miss collisions). A VALID ref whose tree simply lacks `dir` returns
     // exit 0 + empty stdout from ls-tree, which is the real tolerated case.
     if git
-        .run(&["rev-parse", "--verify", "--quiet", &format!("{branch}^{{commit}}")])
+        .run(&[
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            &format!("{branch}^{{commit}}"),
+        ])
         .is_err()
     {
         return Err(GuardError::Git {
@@ -62,16 +78,23 @@ pub fn branch_migration_files(git: &GitCmd, branch: &str, dir: &Path) -> Result<
 /// MigrationFiles present in the working tree's `dir` but absent from `base_ref`.
 pub fn topic_new_files(git: &GitCmd, base_ref: &str, dir: &Path) -> Result<Vec<MigrationFile>> {
     let base = branch_migration_files(git, base_ref, dir)?;
-    let base_names: std::collections::HashSet<_> = base.iter().map(|f| f.filename.clone()).collect();
+    let base_names: std::collections::HashSet<_> =
+        base.iter().map(|f| f.filename.clone()).collect();
     let working = crate::scan_dir("", &git.repo.join(dir))?; // role irrelevant here
-    Ok(working.files.into_iter().filter(|f| !base_names.contains(&f.filename)).collect())
+    Ok(working
+        .files
+        .into_iter()
+        .filter(|f| !base_names.contains(&f.filename))
+        .collect())
 }
 
 fn files_from_paths(ls_tree_out: &str, dir: &Path) -> Vec<MigrationFile> {
     let mut files = Vec::new();
     for line in ls_tree_out.lines() {
         let p = Path::new(line.trim());
-        let Some(name) = p.file_name().and_then(|n| n.to_str()) else { continue };
+        let Some(name) = p.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
         if let Some((version, width, desc)) = parse_filename(name) {
             files.push(MigrationFile {
                 version,
