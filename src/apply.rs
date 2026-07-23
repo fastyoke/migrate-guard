@@ -50,6 +50,38 @@ pub fn compute_floor(
     Ok(floor)
 }
 
+fn is_fname_char(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_'
+}
+fn is_fname_cont(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_' || b == b'.'
+}
+
+/// Replace whole-filename occurrences of `old` with `new`. A match counts only
+/// when it is not preceded by a filename char ([0-9A-Za-z_]) and not followed
+/// by a filename-continuation char ([0-9A-Za-z_.]) — so `10002_x.sql` (digit
+/// before) and `0002_x.sql.bak` (`.` after) are NOT matched when
+/// old = `0002_x.sql`. Returns (rewritten_text, match_count).
+fn replace_filename_token(text: &str, old: &str, new: &str) -> (String, usize) {
+    let mut out = String::with_capacity(text.len());
+    let mut last = 0usize;
+    let mut count = 0usize;
+    let bytes = text.as_bytes();
+    for (idx, _) in text.match_indices(old) {
+        let before_ok = idx == 0 || !is_fname_char(bytes[idx - 1]);
+        let after = idx + old.len();
+        let after_ok = after >= bytes.len() || !is_fname_cont(bytes[after]);
+        if before_ok && after_ok {
+            out.push_str(&text[last..idx]);
+            out.push_str(new);
+            last = after;
+            count += 1;
+        }
+    }
+    out.push_str(&text[last..]);
+    (out, count)
+}
+
 /// Rewrite exact-filename references in files matched by `globs`, replacing
 /// `old` with `new`. Returns (path, line_number) of each rewrite. In DryRun no
 /// file is written.
@@ -69,16 +101,17 @@ pub fn rewrite_references(
         };
         for entry in entries.flatten() {
             let text = std::fs::read_to_string(&entry)?;
-            if !text.contains(old) {
+            let (new_text, count) = replace_filename_token(&text, old, new);
+            if count == 0 {
                 continue;
             }
             for (i, line) in text.lines().enumerate() {
-                if line.contains(old) {
+                if replace_filename_token(line, old, new).1 > 0 {
                     hits.push((entry.display().to_string(), i + 1));
                 }
             }
             if mode == ApplyMode::Commit {
-                std::fs::write(&entry, text.replace(old, new))?;
+                std::fs::write(&entry, new_text)?;
             }
         }
     }
@@ -121,10 +154,36 @@ pub fn apply(root: &Path, cfg: &Config, current_branch: &str, mode: ApplyMode) -
                     .output()?;
                 if !out.status.success() {
                     std::fs::rename(&r.from, &r.to)?;
+                    // Stage the rename so it isn't left half-tracked.
+                    let _ = std::process::Command::new(&cfg.git)
+                        .args(["add", "-A"])
+                        .current_dir(root)
+                        .output();
                 }
             }
         }
         plans.push(DirPlan { role: role.clone(), renames, reference_hits });
     }
     Ok(plans)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::replace_filename_token;
+
+    #[test]
+    fn rewrite_is_filename_boundary_aware() {
+        let input = "a 0002_x.sql and 10002_x.sql and 0002_x.sql.bak end";
+        let (out, n) = replace_filename_token(input, "0002_x.sql", "0003_x.sql");
+        assert_eq!(n, 1, "only the standalone filename should match");
+        assert!(out.contains("0003_x.sql and 10002_x.sql and 0002_x.sql.bak"), "got: {out}");
+    }
+
+    #[test]
+    fn rewrite_matches_in_quotes_and_paths() {
+        let input = "include_str!(\"../../migrations/0002_x.sql\")";
+        let (out, n) = replace_filename_token(input, "0002_x.sql", "0003_x.sql");
+        assert_eq!(n, 1);
+        assert_eq!(out, "include_str!(\"../../migrations/0003_x.sql\")");
+    }
 }

@@ -40,12 +40,22 @@ pub fn local_branches(git: &GitCmd) -> Result<Vec<String>> {
 
 /// MigrationFiles of `dir` as they exist on `branch`.
 pub fn branch_migration_files(git: &GitCmd, branch: &str, dir: &Path) -> Result<Vec<MigrationFile>> {
+    // Verify the ref resolves to a commit first: a bad base_ref must be a loud
+    // error, not silently treated as "no migrations" (which would over-renumber
+    // or miss collisions). A VALID ref whose tree simply lacks `dir` returns
+    // exit 0 + empty stdout from ls-tree, which is the real tolerated case.
+    if git
+        .run(&["rev-parse", "--verify", "--quiet", &format!("{branch}^{{commit}}")])
+        .is_err()
+    {
+        return Err(GuardError::Git {
+            cmd: format!("git rev-parse --verify {branch}"),
+            status: None,
+            stderr: format!("ref '{branch}' does not resolve to a commit"),
+        });
+    }
     let dir_str = dir.to_string_lossy();
-    let out = match git.run(&["ls-tree", "-r", "--name-only", branch, "--", &dir_str]) {
-        Ok(o) => o,
-        // A branch that lacks the dir entirely yields empty, not an error.
-        Err(_) => String::new(),
-    };
+    let out = git.run(&["ls-tree", "-r", "--name-only", branch, "--", &dir_str])?;
     Ok(files_from_paths(&out, dir))
 }
 

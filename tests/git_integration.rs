@@ -40,3 +40,21 @@ fn detects_new_files_and_branch_versions() {
     let new = topic_new_files(&gc, "main", Path::new("migrations")).unwrap();
     assert_eq!(new.iter().map(|f| f.version).collect::<Vec<_>>(), vec![2]);
 }
+
+#[test]
+fn bad_base_ref_is_an_error_not_empty() {
+    let tmp = tempfile::tempdir().unwrap();
+    let repo = tmp.path();
+    git(repo, &["init", "-q", "-b", "main"]);
+    git(repo, &["config", "user.email", "t@t.test"]);
+    git(repo, &["config", "user.name", "t"]);
+    write(repo, "migrations/0001_a.sql", "");
+    git(repo, &["add", "-A"]);
+    git(repo, &["commit", "-qm", "base"]);
+
+    let gc = GitCmd::new(repo);
+    // A valid ref works.
+    assert!(branch_migration_files(&gc, "main", std::path::Path::new("migrations")).is_ok());
+    // A bogus ref must error, not return empty.
+    assert!(branch_migration_files(&gc, "does-not-exist", std::path::Path::new("migrations")).is_err());
+}
