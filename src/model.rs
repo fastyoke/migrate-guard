@@ -51,6 +51,31 @@ pub fn max_version(files: &[MigrationFile]) -> u64 {
 /// files, preserving their relative order — but ONLY if at least one topic
 /// file is at or below the floor (i.e. actually collides). If every topic file
 /// is already above the floor, return an empty plan (idempotent no-op).
+///
+/// # Examples
+///
+/// ```
+/// use migrate_guard::MigrationFile;
+/// use migrate_guard::model::plan_renumber;
+/// # use std::path::PathBuf;
+/// # fn file(version: u64, desc: &str) -> MigrationFile {
+/// #     MigrationFile {
+/// #         version, width: 4, description: desc.into(),
+/// #         filename: format!("{version:04}_{desc}.sql"),
+/// #         path: PathBuf::from(format!("migrations/{version:04}_{desc}.sql")),
+/// #     }
+/// # }
+/// // Another branch already took 0002/0003, so floor = 3: our 0002_mine
+/// // is renumbered to 0004_mine.
+/// let mine = [file(2, "mine")];
+/// let plan = plan_renumber(&mine, 3);
+/// assert_eq!(plan.len(), 1);
+/// assert_eq!(plan[0].new_version, 4);
+/// assert_eq!(plan[0].to.file_name().unwrap(), "0004_mine.sql");
+///
+/// // Already above the floor → nothing to do (idempotent).
+/// assert!(plan_renumber(&[file(9, "later")], 3).is_empty());
+/// ```
 pub fn plan_renumber(topic_files: &[MigrationFile], floor: u64) -> Vec<Rename> {
     let mut sorted: Vec<&MigrationFile> = topic_files.iter().collect();
     sorted.sort_by_key(|f| f.version);

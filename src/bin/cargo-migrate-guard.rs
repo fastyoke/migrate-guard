@@ -6,7 +6,7 @@ use migrate_guard::model::{detect_collisions, Observation, Source};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-/// Invoked as `cargo migrate-guard <cmd>`, so argv[1] is "migrate-guard".
+/// Invoked as `cargo migrate-guard <cmd>`, so `argv[1]` is "migrate-guard".
 #[derive(Parser)]
 #[command(bin_name = "cargo migrate-guard")]
 struct Cargo {
