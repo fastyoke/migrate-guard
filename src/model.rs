@@ -87,7 +87,12 @@ pub fn detect_collisions(observations: &[Observation]) -> Vec<Collision> {
     }
     let mut out = Vec::new();
     for ((role, version), group) in map {
-        if group.len() >= 2 {
+        // A real collision = the same version claimed by >= 2 DISTINCT
+        // filenames. The same filename seen on multiple branches is one
+        // migration propagated, not a collision.
+        let distinct: std::collections::BTreeSet<&str> =
+            group.iter().map(|o| o.file.filename.as_str()).collect();
+        if distinct.len() >= 2 {
             out.push(Collision {
                 role,
                 version,
@@ -162,6 +167,10 @@ mod tests {
         Observation { role: role.to_string(), version, source: src, file: mf(version, 4, "x") }
     }
 
+    fn obs_named(role: &str, version: u64, desc: &str, src: Source) -> Observation {
+        Observation { role: role.to_string(), version, source: src, file: mf(version, 4, desc) }
+    }
+
     #[test]
     fn same_version_across_roles_is_not_a_collision() {
         let o = [
@@ -172,14 +181,25 @@ mod tests {
     }
 
     #[test]
-    fn same_version_same_role_collides() {
+    fn same_version_distinct_files_collides() {
+        // version 286 claimed by two DIFFERENT files → collision.
         let o = [
-            obs("platform", 286, Source::Branch("a".into())),
-            obs("platform", 286, Source::WorkingTree),
+            obs_named("platform", 286, "alpha", Source::Branch("a".into())),
+            obs_named("platform", 286, "beta", Source::WorkingTree),
         ];
         let c = detect_collisions(&o);
         assert_eq!(c.len(), 1);
         assert_eq!(c[0].version, 286);
         assert_eq!(c[0].occurrences.len(), 2);
+    }
+
+    #[test]
+    fn same_version_same_file_is_not_a_collision() {
+        // The same migration file on two branches is NOT a collision.
+        let o = [
+            obs_named("platform", 286, "x", Source::Branch("a".into())),
+            obs_named("platform", 286, "x", Source::WorkingTree),
+        ];
+        assert!(detect_collisions(&o).is_empty());
     }
 }
