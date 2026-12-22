@@ -1,6 +1,6 @@
 [package]
 name = "migrate-guard"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2021"
 description = "Detect and auto-renumber colliding sqlx migration version numbers across git branches."
 license = "MIT OR Apache-2.0"
